@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "dispatch-due-messages": {
+      "schedule": "*/15 * * * *",
+      "timezone": "America/New_York",
+      "path": "/api/dispatch",
+      "requestMethod": "POST"
+    }
+  }
+}

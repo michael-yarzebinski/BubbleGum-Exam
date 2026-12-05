@@ -30,6 +30,23 @@ type Schedule = {
   destination?: "web" | "teams";
 };
 
+function appendScheduled(current: UIMessage[], items: Schedule[]) {
+  const seen = new Set(current.map((message) => message.id));
+  const added = items.flatMap((item): UIMessage[] => {
+    const id = `schedule-${item.id}`;
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [
+      {
+        id,
+        role: "assistant",
+        parts: [{ type: "text", text: `Scheduled message\n\n${item.message}` }],
+      },
+    ];
+  });
+  return added.length ? [...current, ...added] : current;
+}
+
 export function Chat() {
   const { messages, sendMessage, status, error, setMessages } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
@@ -69,6 +86,12 @@ export function Chat() {
       if (!ignore) {
         setWorkbook(sheet);
         setSchedules(scheduleBody.schedules);
+        const alreadySent = scheduleBody.schedules.filter(
+          (item) => item.status === "sent" && item.destination !== "teams",
+        );
+        if (alreadySent.length) {
+          setMessages((current) => appendScheduled(current, alreadySent));
+        }
       }
     }
 
@@ -79,21 +102,7 @@ export function Chat() {
         .then((response) => response.json())
         .then((body: { delivered: Schedule[] }) => {
           if (!body.delivered?.length) return;
-          setMessages((current) => [
-            ...current,
-            ...body.delivered.map(
-              (item): UIMessage => ({
-                id: `schedule-${item.id}`,
-                role: "assistant",
-                parts: [
-                  {
-                    type: "text",
-                    text: `Scheduled message\n\n${item.message}`,
-                  },
-                ],
-              }),
-            ),
-          ]);
+          setMessages((current) => appendScheduled(current, body.delivered));
           void fetch("/api/schedules")
             .then((response) => response.json())
             .then((scheduleBody: { schedules: Schedule[] }) => {
