@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 
 export async function GET() {
   return Response.json({
-    schedules: listSchedules().map((schedule) => ({
+    schedules: (await listSchedules()).map((schedule) => ({
       ...schedule,
       deliverAtEastern: easternLabel(new Date(schedule.deliverAt)),
     })),
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const body = (await req.json()) as { message?: string; deliverAt?: string };
   try {
     const when = parseDeliverAt(body.deliverAt ?? "");
-    const saved = createSchedule(body.message ?? "", when);
+    const saved = await createSchedule(body.message ?? "", when);
     return Response.json({
       ...saved,
       deliverAtEastern: easternLabel(when),
@@ -32,7 +32,7 @@ export async function DELETE(req: Request) {
   if (!Number.isInteger(id)) {
     return Response.json({ error: "Missing schedule id." }, { status: 400 });
   }
-  const cancelled = cancelSchedule(id);
+  const cancelled = await cancelSchedule(id);
   if (!cancelled) {
     return Response.json({ error: "That message is not waiting." }, { status: 404 });
   }

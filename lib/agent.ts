@@ -18,8 +18,8 @@ const filterSchema = z.object({
   value: z.string(),
 });
 
-export function buildInstructions(channel: "web" | "teams" = "web") {
-  const workbook = getWorkbook();
+export async function buildInstructions(channel: "web" | "teams" = "web") {
+  const workbook = await getWorkbook();
   const offset = easternOffset();
   const spreadsheet = workbook
     ? [
@@ -77,7 +77,7 @@ export function createBrieflyTools(target: Target) {
     execute: async ({ message, deliverAt }) => {
       try {
         const when = parseDeliverAt(deliverAt);
-        const saved = createScheduleForTarget(
+        const saved = await createScheduleForTarget(
           message,
           when,
           target.destination,
@@ -93,7 +93,7 @@ export function createBrieflyTools(target: Target) {
     description: "List messages that are waiting or have already been sent.",
     inputSchema: z.object({}),
     execute: async () =>
-      listSchedules().map((schedule) => ({
+      (await listSchedules()).map((schedule) => ({
         ...schedule,
         deliverAtEastern: easternLabel(new Date(schedule.deliverAt)),
       })),
@@ -102,7 +102,7 @@ export function createBrieflyTools(target: Target) {
     description: "Cancel a waiting message by its id.",
     inputSchema: z.object({ id: z.coerce.number().int() }),
     execute: async ({ id }) => {
-      const cancelled = cancelSchedule(id);
+      const cancelled = await cancelSchedule(id);
       if (!cancelled) return { error: "That message is not waiting." };
       return cancelled;
     },

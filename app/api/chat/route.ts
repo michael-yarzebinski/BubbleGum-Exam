@@ -16,7 +16,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: modelId,
-    instructions: buildInstructions("web"),
+    instructions: await buildInstructions("web"),
     messages: await convertToModelMessages(messages),
     tools: createBrieflyTools({ destination: "web", destinationRef: null }),
     stopWhen: isStepCount(8),

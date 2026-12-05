@@ -8,24 +8,25 @@ export async function POST() {
   const webDelivered = [];
   const teamsDelivered = [];
 
-  for (const schedule of claimDue()) {
+  for (const schedule of await claimDue()) {
     if (schedule.destination === "teams") {
-      const conversationId = schedule.destinationRef ?? latestTeamsConversation()?.conversationId;
+      const conversationId =
+        schedule.destinationRef ?? (await latestTeamsConversation())?.conversationId;
       if (!conversationId) {
-        releaseSchedule(schedule.id);
+        await releaseSchedule(schedule.id);
         continue;
       }
       try {
         await sendTeamsScheduledMessage(conversationId, schedule.message);
-        if (markScheduleSent(schedule.id)) teamsDelivered.push(schedule.id);
+        if (await markScheduleSent(schedule.id)) teamsDelivered.push(schedule.id);
       } catch (error) {
         console.error("[dispatch teams]", error);
-        releaseSchedule(schedule.id);
+        await releaseSchedule(schedule.id);
       }
       continue;
     }
 
-    if (markScheduleSent(schedule.id)) {
+    if (await markScheduleSent(schedule.id)) {
       webDelivered.push({
         ...schedule,
         deliverAtEastern: easternLabel(new Date(schedule.deliverAt)),

@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 const MAX_BYTES = 2_000_000;
 
 export async function GET() {
-  return Response.json(workbookSummary(getWorkbook()));
+  return Response.json(workbookSummary(await getWorkbook()));
 }
 
 export async function POST(req: Request) {
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       file.name,
       Buffer.from(await file.arrayBuffer()),
     );
-    const saved = saveWorkbook(file.name, sheets);
+    const saved = await saveWorkbook(file.name, sheets);
     return Response.json(workbookSummary(saved));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not read that file.";

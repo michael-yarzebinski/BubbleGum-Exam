@@ -43,7 +43,7 @@ export async function handleTeamsRequest(authorization: string, activity: Activi
 export async function sendTeamsScheduledMessage(conversationId: string, message: string) {
   const configured = botConfigError();
   if (configured) throw new Error(configured);
-  const referenceJson = getTeamsConversationReference(conversationId);
+  const referenceJson = await getTeamsConversationReference(conversationId);
   if (!referenceJson) {
     throw new Error(`No saved Teams conversation for ${conversationId}.`);
   }
@@ -90,7 +90,7 @@ async function onTurn(context: TurnContext) {
   const reference = TurnContext.getConversationReference(context.activity);
   const conversationId = reference.conversation?.id ?? "";
   if (conversationId) {
-    saveTeamsConversationReference(conversationId, JSON.stringify(reference));
+    await saveTeamsConversationReference(conversationId, JSON.stringify(reference));
   }
 
   if (context.activity.type === "conversationUpdate") {
@@ -111,10 +111,10 @@ async function onTurn(context: TurnContext) {
     return;
   }
 
-  const history = teamsHistory(conversationId);
+  const history = await teamsHistory(conversationId);
   const result = await generateText({
     model: modelId,
-    instructions: buildInstructions("teams"),
+    instructions: await buildInstructions("teams"),
     messages: [
       ...history.map((turn) => ({ role: turn.role, content: turn.text })),
       { role: "user" as const, content: text },
@@ -127,8 +127,8 @@ async function onTurn(context: TurnContext) {
   });
 
   const reply = result.text.trim() || "I couldn't generate a response.";
-  appendTeamsTurn(conversationId, "user", text);
-  appendTeamsTurn(conversationId, "assistant", reply);
+  await appendTeamsTurn(conversationId, "user", text);
+  await appendTeamsTurn(conversationId, "assistant", reply);
   await context.sendActivity(reply);
 }
 
