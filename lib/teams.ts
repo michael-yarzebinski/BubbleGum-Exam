@@ -70,6 +70,9 @@ async function runAdapter(authorization: string, activity: Activity) {
       body = payload;
       return this;
     },
+    header() {
+      return this;
+    },
     end() {
       return this;
     },
