@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, Eye, PanelLeft, PanelLeftClose, Pencil, Plus, Upload, X } from "lucide-react";
+import { ArrowUp, Eye, PanelLeft, PanelLeftClose, PanelRight, Pencil, Plus, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileDialog, type SavedFile } from "@/components/file-dialog";
@@ -121,6 +121,7 @@ export function Chat() {
   const [draftUserId, setDraftUserId] = useState("");
   const [userId, setUserId] = useState("");
   const [chatsOpen, setChatsOpen] = useState(true);
+  const [mobilePanel, setMobilePanel] = useState<"chats" | "files" | null>(null);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -465,7 +466,17 @@ export function Chat() {
     };
   }, [attachOpen]);
 
+  useEffect(() => {
+    if (!mobilePanel) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobilePanel(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobilePanel]);
+
   const signedIn = users.find((user) => user.id === userId);
+  const showChatList = chatsOpen || mobilePanel === "chats";
   const firstName = signedIn?.name.split(" ")[0] ?? "";
   const [greetingIndex, setGreetingIndex] = useState(0);
 
@@ -488,6 +499,27 @@ export function Chat() {
           </div>
         </div>
         {userId && (
+          <div className="flex items-center gap-1">
+            <div className="flex items-center md:hidden">
+              <button
+                type="button"
+                aria-label="Chats"
+                aria-expanded={mobilePanel === "chats"}
+                onClick={() => setMobilePanel((panel) => (panel === "chats" ? null : "chats"))}
+                className="icon-btn"
+              >
+                <PanelLeft className="size-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Files"
+                aria-expanded={mobilePanel === "files"}
+                onClick={() => setMobilePanel((panel) => (panel === "files" ? null : "files"))}
+                className="icon-btn"
+              >
+                <PanelRight className="size-4" />
+              </button>
+            </div>
           <div ref={accountRef} className="relative">
             <button
               type="button"
@@ -527,6 +559,7 @@ export function Chat() {
                 </button>
               </div>
             )}
+          </div>
           </div>
         )}
       </header>}
@@ -585,17 +618,34 @@ export function Chat() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {mobilePanel && (
+            <button
+              type="button"
+              aria-label="Close panel"
+              className="fixed inset-x-0 top-14 bottom-0 z-20 bg-black/50 md:hidden"
+              onClick={() => setMobilePanel(null)}
+            />
+          )}
           <aside
-            className={`flex min-h-0 shrink-0 flex-col border-b border-border/80 bg-sidebar md:border-r md:border-b-0 ${chatsOpen ? "w-full md:w-72" : "w-full md:w-12"}`}
+            className={`min-h-0 shrink-0 flex-col border-border/80 bg-sidebar md:flex md:border-r ${
+              chatsOpen ? "md:w-72" : "md:w-12"
+            } ${
+              mobilePanel === "chats"
+                ? "fixed top-14 bottom-0 left-0 z-30 flex w-[min(100%,18rem)] border-r shadow-2xl shadow-black/50 md:static md:z-auto md:shadow-none"
+                : "hidden"
+            }`}
           >
-            <div className={`flex items-center gap-2 px-3 py-3 ${chatsOpen ? "justify-between" : "justify-center"}`}>
-              {chatsOpen && <h2 className="px-1 text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">Chats</h2>}
+            <div className={`flex items-center gap-2 px-3 py-3 ${showChatList ? "justify-between" : "justify-center"}`}>
+              {showChatList && <h2 className="px-1 text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">Chats</h2>}
               <div className="flex items-center gap-0.5">
-                {chatsOpen && (
+                {showChatList && (
                   <button
                     type="button"
                     aria-label="New chat"
-                    onClick={() => void onNewChat()}
+                    onClick={() => {
+                      setMobilePanel(null);
+                      void onNewChat();
+                    }}
                     disabled={busy}
                     className="icon-btn"
                   >
@@ -607,13 +657,21 @@ export function Chat() {
                   aria-expanded={chatsOpen}
                   aria-label={chatsOpen ? "Collapse chats" : "Expand chats"}
                   onClick={() => setChatsOpen((open) => !open)}
-                  className="icon-btn"
+                  className="icon-btn hidden md:inline-flex"
                 >
                   {chatsOpen ? <PanelLeftClose className="size-4" /> : <PanelLeft className="size-4" />}
                 </button>
+                <button
+                  type="button"
+                  aria-label="Close chats"
+                  onClick={() => setMobilePanel(null)}
+                  className="icon-btn md:hidden"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
             </div>
-            {chatsOpen && (
+            {showChatList && (
               <ul className="scroll-quiet min-h-0 flex-1 space-y-1 px-2 pb-4">
                 {chats.map((chat) => (
                   <li
@@ -623,7 +681,10 @@ export function Chat() {
                     <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => void openChat(chat.id)}
+                        onClick={() => {
+                          setMobilePanel(null);
+                          void openChat(chat.id);
+                        }}
                         className={chat.id === chatId ? "min-w-0 text-left font-medium" : "min-w-0 text-left text-foreground/90"}
                       >
                         {chat.title}
@@ -653,7 +714,7 @@ export function Chat() {
             onDragLeave={onDragLeave}
             onDrop={onDrop}
           >
-            <div className="scroll-quiet flex min-h-0 flex-1 flex-col px-6">
+            <div className="scroll-quiet flex min-h-0 flex-1 flex-col px-4 md:px-6">
               {messages.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
                   <p key={greetingIndex} className="text-lg font-medium [animation:greet-in_400ms_ease]">
@@ -776,7 +837,13 @@ export function Chat() {
               </p>
             )}
           </section>
-          <aside className="scroll-quiet w-full shrink-0 space-y-8 border-t border-border/80 bg-sidebar px-4 py-4 md:w-80 md:border-t-0 md:border-l">
+          <aside
+            className={`scroll-quiet min-h-0 shrink-0 space-y-8 overflow-y-auto border-border/80 bg-sidebar px-4 py-4 md:block md:w-80 md:border-l ${
+              mobilePanel === "files"
+                ? "fixed top-14 right-0 bottom-0 z-30 block w-[min(100%,20rem)] border-l shadow-2xl shadow-black/50 md:static md:z-auto md:shadow-none"
+                : "hidden"
+            }`}
+          >
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">Files</h2>
