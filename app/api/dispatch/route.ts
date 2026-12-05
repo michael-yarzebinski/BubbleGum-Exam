@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { claimDue, latestTeamsConversation, markScheduleSent, releaseSchedule } from "@/lib/db";
+import { claimDue, createReminderChat, markScheduleSent, releaseSchedule } from "@/lib/db";
 import { sendTeamsScheduledMessage } from "@/lib/teams";
-import { easternLabel } from "@/lib/time";
 
 export const runtime = "nodejs";
 
@@ -23,34 +22,33 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const webDelivered = [];
-  const teamsDelivered = [];
+  const opened: { userId: string; chatId: string }[] = [];
 
   for (const schedule of await claimDue()) {
+    if (!schedule.userId) {
+      await markScheduleSent(schedule.id);
+      continue;
+    }
+
     if (schedule.destination === "teams") {
-      const conversationId =
-        schedule.destinationRef ?? (await latestTeamsConversation())?.conversationId;
-      if (!conversationId) {
+      if (!schedule.destinationRef) {
         await releaseSchedule(schedule.id);
         continue;
       }
       try {
-        await sendTeamsScheduledMessage(conversationId, schedule.message);
-        if (await markScheduleSent(schedule.id)) teamsDelivered.push(schedule.id);
+        await sendTeamsScheduledMessage(schedule.destinationRef, schedule.message);
       } catch (error) {
         console.error("[dispatch teams]", error);
         await releaseSchedule(schedule.id);
+        continue;
       }
-      continue;
     }
 
+    const chat = await createReminderChat(schedule.userId, schedule.destination, schedule.message);
     if (await markScheduleSent(schedule.id)) {
-      webDelivered.push({
-        ...schedule,
-        deliverAtEastern: easternLabel(new Date(schedule.deliverAt)),
-      });
+      opened.push({ userId: schedule.userId, chatId: chat.id });
     }
   }
 
-  return Response.json({ delivered: webDelivered, teamsDelivered });
+  return Response.json({ opened });
 }

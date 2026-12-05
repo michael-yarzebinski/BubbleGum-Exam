@@ -7,10 +7,13 @@ import {
 } from "botbuilder";
 import type { ConversationReference } from "botframework-schema";
 import {
-  appendTeamsTurn,
+  appendChatMessage,
+  chatHistory,
+  ensureConversationChat,
   getTeamsConversationReference,
+  renameChatIfNew,
   saveTeamsConversationReference,
-  teamsHistory,
+  upsertTeamsUser,
 } from "@/lib/db";
 import { buildInstructions, createBrieflyTools, modelId } from "@/lib/agent";
 
@@ -114,10 +117,17 @@ async function onTurn(context: TurnContext) {
     return;
   }
 
-  const history = await teamsHistory(conversationId);
+  const senderId = context.activity.from?.id;
+  if (!senderId) {
+    await context.sendActivity("I couldn't tell who sent that message.");
+    return;
+  }
+  await upsertTeamsUser(senderId, context.activity.from?.name ?? "");
+  const chat = await ensureConversationChat(senderId, "teams");
+  const history = await chatHistory(chat.id);
   const result = await generateText({
     model: modelId,
-    instructions: await buildInstructions("teams"),
+    instructions: await buildInstructions("teams", senderId),
     messages: [
       ...history.map((turn) => ({ role: turn.role, content: turn.text })),
       { role: "user" as const, content: text },
@@ -125,13 +135,23 @@ async function onTurn(context: TurnContext) {
     tools: createBrieflyTools({
       destination: "teams",
       destinationRef: conversationId,
+      userId: senderId,
     }),
     stopWhen: isStepCount(8),
   });
 
   const reply = result.text.trim() || "I couldn't generate a response.";
-  await appendTeamsTurn(conversationId, "user", text);
-  await appendTeamsTurn(conversationId, "assistant", reply);
+  await appendChatMessage(chat.id, {
+    id: crypto.randomUUID(),
+    role: "user",
+    parts: [{ type: "text", text }],
+  });
+  await renameChatIfNew(chat.id, text);
+  await appendChatMessage(chat.id, {
+    id: crypto.randomUUID(),
+    role: "assistant",
+    parts: [{ type: "text", text: reply }],
+  });
   await context.sendActivity(reply);
 }
 
