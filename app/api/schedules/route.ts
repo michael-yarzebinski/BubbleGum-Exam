@@ -3,9 +3,11 @@ import { easternLabel, parseDeliverAt } from "@/lib/time";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const userId = new URL(req.url).searchParams.get("userId") ?? "";
+  if (!userId) return Response.json({ schedules: [] });
   return Response.json({
-    schedules: (await listSchedules()).map((schedule) => ({
+    schedules: (await listSchedules(userId)).map((schedule) => ({
       ...schedule,
       deliverAtEastern: easternLabel(new Date(schedule.deliverAt)),
     })),
@@ -13,10 +15,11 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as { message?: string; deliverAt?: string };
+  const body = (await req.json()) as { message?: string; deliverAt?: string; userId?: string };
+  if (!body.userId) return Response.json({ error: "Choose a person first." }, { status: 400 });
   try {
     const when = parseDeliverAt(body.deliverAt ?? "");
-    const saved = await createSchedule(body.message ?? "", when);
+    const saved = await createSchedule(body.userId, body.message ?? "", when);
     return Response.json({
       ...saved,
       deliverAtEastern: easternLabel(when),
@@ -28,11 +31,13 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const id = Number(new URL(req.url).searchParams.get("id"));
-  if (!Number.isInteger(id)) {
+  const url = new URL(req.url);
+  const id = Number(url.searchParams.get("id"));
+  const userId = url.searchParams.get("userId") ?? "";
+  if (!userId || !Number.isInteger(id)) {
     return Response.json({ error: "Missing schedule id." }, { status: 400 });
   }
-  const cancelled = await cancelSchedule(id);
+  const cancelled = await cancelSchedule(userId, id);
   if (!cancelled) {
     return Response.json({ error: "That message is not waiting." }, { status: 404 });
   }

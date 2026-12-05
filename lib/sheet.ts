@@ -132,6 +132,47 @@ export function querySheet(
   };
 }
 
+export function normalizeSheets(input: unknown): Sheet[] {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_SHEETS) {
+    throw new Error("Keep between 1 and 8 sheets.");
+  }
+  return input.map((item, sheetIndex) => {
+    const source = item as { name?: unknown; columns?: unknown; rows?: unknown };
+    const name = String(source.name ?? "").trim() || `Sheet ${sheetIndex + 1}`;
+    const rawColumns = Array.isArray(source.columns) ? source.columns : [];
+    if (rawColumns.length === 0 || rawColumns.length > MAX_COLUMNS) {
+      throw new Error("Each sheet needs 1 to 40 columns.");
+    }
+    const used = new Set<string>();
+    const columns = rawColumns.map((value, index) => {
+      let label = String(value ?? "").trim() || `Column ${index + 1}`;
+      const original = label;
+      let suffix = 2;
+      while (used.has(label.toLowerCase())) {
+        label = `${original} (${suffix})`;
+        suffix += 1;
+      }
+      used.add(label.toLowerCase());
+      return label;
+    });
+    const rawRows = Array.isArray(source.rows) ? source.rows : [];
+    if (rawRows.length > MAX_ROWS) throw new Error("Keep each sheet under 2,000 rows.");
+    const rows: Record<string, string>[] = [];
+    for (const raw of rawRows) {
+      const values = Array.isArray(raw) ? raw : [];
+      const data: Record<string, string> = {};
+      let empty = true;
+      columns.forEach((column, index) => {
+        const value = String(values[index] ?? "").trim();
+        if (value) empty = false;
+        data[column] = value;
+      });
+      if (!empty) rows.push(data);
+    }
+    return { name, columns, rows, truncated: false };
+  });
+}
+
 export function matrixToSheet(name: string, matrix: string[][]): Sheet {
   const header = matrix[0] ?? [];
   const used = new Set<string>();
